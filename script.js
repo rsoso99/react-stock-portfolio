@@ -1,94 +1,161 @@
-const emptyStock = () => ({ name: "", shares: "", cost: "", price: "" });
-const money = (value) => Number(value).toFixed(2);
-const gain = (stock) => stock.shares * (stock.price - stock.cost);
-
 class Portfolio extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
-      stocks: [
-        { id: 1, name: "Apple", shares: 10, cost: 150, price: 180 },
-        { id: 2, name: "Microsoft", shares: 5, cost: 300, price: 340 }
+      portfolio: [
+        { name: "Apple", shares_owned: 10, cost_per_share: 150, market_price: 180 },
+        { name: "Microsoft", shares_owned: 5, cost_per_share: 300, market_price: 340 },
+        { name: "Example Stock", shares_owned: 20, cost_per_share: 50, market_price: 40 }
       ],
-      form: emptyStock()
+      form: {
+        name: "",
+        shares_owned: 0,
+        cost_per_share: 0,
+        market_price: 0
+      }
     };
-    this.nextId = 3;
+
+    this.removeStock = this.removeStock.bind(this);
+    this.handleChange = this.handleChange.bind(this);
+    this.handleFormChange = this.handleFormChange.bind(this);
+    this.addStock = this.addStock.bind(this);
   }
 
-  editStock(id, field, value) {
-    this.setState(({ stocks }) => ({
-      stocks: stocks.map(stock => stock.id === id ? { ...stock, [field]: value } : stock)
-    }));
+  removeStock(index) {
+    const portfolio = this.state.portfolio.slice();
+    portfolio.splice(index, 1);
+    this.setState({ portfolio: portfolio });
   }
 
-  removeStock(id) {
-    this.setState(({ stocks }) => ({ stocks: stocks.filter(stock => stock.id !== id) }));
+  handleChange(event, index) {
+    const portfolio = this.state.portfolio.slice();
+    const name = event.target.name;
+    const value = event.target.value;
+
+    portfolio[index] = { ...portfolio[index] };
+    portfolio[index][name] = value;
+
+    this.setState({ portfolio: portfolio });
+  }
+
+  handleFormChange(event) {
+    const name = event.target.name;
+    const value = event.target.value;
+    const form = { ...this.state.form };
+    form[name] = value;
+
+    this.setState({ form: form });
   }
 
   addStock(event) {
     event.preventDefault();
-    if (!this.state.form.name.trim()) return;
-    const stock = { ...this.state.form, name: this.state.form.name.trim(), id: this.nextId++ };
-    this.setState(({ stocks }) => ({ stocks: [...stocks, stock], form: emptyStock() }));
+
+    const portfolio = this.state.portfolio.slice();
+    portfolio.push(this.state.form);
+
+    this.setState({
+      portfolio: portfolio,
+      form: {
+        name: "",
+        shares_owned: 0,
+        cost_per_share: 0,
+        market_price: 0
+      }
+    });
   }
 
   render() {
-    const { stocks, form } = this.state;
-    const value = stocks.reduce((sum, stock) => sum + stock.shares * stock.price, 0);
-    const totalGain = stocks.reduce((sum, stock) => sum + gain(stock), 0);
-    const fields = ["name", "shares", "cost", "price"];
+    const portfolio = this.state.portfolio;
+    const form = this.state.form;
+
+    const totalValue = portfolio.reduce((sum, stock) => {
+      return sum + stock.shares_owned * stock.market_price;
+    }, 0);
+
+    const totalCost = portfolio.reduce((sum, stock) => {
+      return sum + stock.shares_owned * stock.cost_per_share;
+    }, 0);
+
+    const totalGain = totalValue - totalCost;
+
     return (
       <main>
         <h1>Stock Portfolio</h1>
         <div className="table-wrap">
           <table>
-            <thead><tr>
-              <th>Stock</th><th>Shares</th><th>Cost / share</th><th>Market price</th>
-              <th>Market value</th><th>Gain / loss</th><th>Action</th>
-            </tr></thead>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Shares Owned</th>
+                <th>Cost per share ($)</th>
+                <th>Market Price ($)</th>
+                <th>Market Value ($)</th>
+                <th>Gain / Loss ($)</th>
+                <th>Action</th>
+              </tr>
+            </thead>
             <tbody>
-              {stocks.map(stock => (
-                <tr key={stock.id}>
-                  {fields.map(field => (
-                    <td key={field}>
-                      <input aria-label={field + " for " + stock.name}
-                        type={field === "name" ? "text" : "number"}
-                        min={field === "shares" ? "1" : "0"} step={field === "shares" ? "1" : "any"}
-                        value={stock[field]}
-                        onChange={event => {
-                          const v = event.target.value;
-                          if (field === "name" || (Number(v) >= (field === "shares" ? 1 : 0) && (field !== "shares" || Number.isInteger(Number(v)))))
-                            this.editStock(stock.id, field, v);
-                        }} />
+              {portfolio.map((stock, index) => {
+                const marketValue = stock.shares_owned * stock.market_price;
+                const gainLoss = marketValue - stock.shares_owned * stock.cost_per_share;
+
+                return (
+                  <tr key={index}>
+                    <td>{stock.name}</td>
+                    <td>
+                      <input type="number" min="0" name="shares_owned"
+                        aria-label="Shares owned" value={stock.shares_owned}
+                        onChange={event => this.handleChange(event, index)} />
                     </td>
-                  ))}
-                  <td>{money(stock.shares * stock.price)}</td>
-                  <td className={gain(stock) < 0 ? "loss" : "profit"}>{money(gain(stock))}</td>
-                  <td><button onClick={() => this.removeStock(stock.id)}>Remove</button></td>
-                </tr>
-              ))}
+                    <td>
+                      <input type="number" min="0" step="any" name="cost_per_share"
+                        aria-label="Cost per share" value={stock.cost_per_share}
+                        onChange={event => this.handleChange(event, index)} />
+                    </td>
+                    <td>
+                      <input type="number" min="0" step="any" name="market_price"
+                        aria-label="Market price" value={stock.market_price}
+                        onChange={event => this.handleChange(event, index)} />
+                    </td>
+                    <td>{marketValue.toFixed(2)}</td>
+                    <td>{gainLoss.toFixed(2)}</td>
+                    <td>
+                      <button onClick={() => this.removeStock(index)}>Remove</button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-        <p>Portfolio market value {money(value)}</p>
-        <p>Portfolio gain / loss <span className={totalGain < 0 ? "loss" : "profit"}>{money(totalGain)}</span></p>
+
         <h2>Add a stock</h2>
-        <form onSubmit={event => this.addStock(event)}>
-          {fields.map(field => (
-            <label key={field}>{field}
-              <input required type={field === "name" ? "text" : "number"}
-                min={field === "shares" ? "1" : "0"} step={field === "shares" ? "1" : "any"}
-                value={form[field]} onChange={event => {
-                  const value = event.target.value;
-                  this.setState(({ form }) => ({ form: { ...form, [field]: value } }));
-                }} />
-            </label>
-          ))}
+        <form onSubmit={this.addStock}>
+          <label>Name
+            <input name="name" type="text" required
+              value={form.name} onChange={this.handleFormChange} />
+          </label>
+          <label>Shares
+            <input name="shares_owned" type="number" min="0" required
+              value={form.shares_owned} onChange={this.handleFormChange} />
+          </label>
+          <label>Cost
+            <input name="cost_per_share" type="number" min="0" step="any" required
+              value={form.cost_per_share} onChange={this.handleFormChange} />
+          </label>
+          <label>Market price
+            <input name="market_price" type="number" min="0" step="any" required
+              value={form.market_price} onChange={this.handleFormChange} />
+          </label>
           <button type="submit">Add stock</button>
         </form>
+
+        <p>Portfolio value: ${totalValue.toFixed(2)}</p>
+        <p>Portfolio gain / loss: ${totalGain.toFixed(2)}</p>
       </main>
     );
   }
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<Portfolio />);
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<Portfolio />);
